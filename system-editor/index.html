@@ -87,8 +87,9 @@
 </main>
 <footer>
   Uses nmos-cpp's <em>experimental</em> System&nbsp;API write extension (schema-validated PUT).
-  Changes take effect immediately but live in memory: a container restart reverts to
-  <code>registry.json</code> — mirror permanent values there (e.g. <code>ptp_domain_number</code>).
+  Changes take effect immediately; the container snapshots them (within ~15&nbsp;s) and
+  restores them on restart. Mount <code>/home/state</code> as a volume to survive container
+  re-creation; delete <code>/home/state/system-global.json</code> to reset to <code>registry.json</code>.
 </footer>
 <script>
 (function () {
@@ -154,7 +155,7 @@
     })
       .then(function (r) {
         if (!r.ok) return r.text().then(function (t) { throw new Error('PUT ' + r.status + ' — ' + t.slice(0, 200)); });
-        setStatus('Saved ✓ (in memory — persist via registry.json)', 'ok');
+        setStatus('Saved ✓ (snapshotted for restart within ~15 s)', 'ok');
         load();
       })
       .catch(function (e) { setStatus(String(e.message || e), 'err'); });

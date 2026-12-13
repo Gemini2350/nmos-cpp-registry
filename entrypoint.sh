@@ -92,6 +92,51 @@ if ! grep -q '"host_name"' "$CONFIG"; then
     fi
 fi
 
+# --- System API persistence ---
+# Edits made via /admin/system/ (or curl PUT/PATCH) only live in the registry's
+# memory. This watcher snapshots /x-nmos/system/v1.0/global/ whenever it
+# changes and restores the snapshot (schema-validated PUT) on the next start,
+# once the registry is up. registry.json stays the source of truth until the
+# first edit; delete the state file to reset to it.
+#   PERSIST_SYSTEM=TRUE|FALSE  enable the watcher              (default TRUE)
+#   SYSTEM_STATE=<path>        snapshot file (default /home/state/system-global.json;
+#                              mount /home/state to survive container re-creation)
+if [ "${PERSIST_SYSTEM:-TRUE}" = "TRUE" ] && command -v curl >/dev/null 2>&1; then
+    SYSTEM_STATE="${SYSTEM_STATE:-/home/state/system-global.json}"
+    mkdir -p "$(dirname "$SYSTEM_STATE")"
+    sys_port=$(jq -r '.http_port // 8010' "$CONFIG" 2>/dev/null || echo 8010)
+    sys_url="http://127.0.0.1:${sys_port}/x-nmos/system/v1.0/global/"
+    (
+        # wait for the registry's System API to come up
+        for _ in $(seq 1 60); do
+            curl -fsS -m 2 "$sys_url" >/dev/null 2>&1 && break
+            sleep 1
+        done
+        # remember what this boot started with: only documents that differ from
+        # it are real edits worth snapshotting, so an untouched System API never
+        # creates a state file and registry.json stays authoritative
+        baseline=$(curl -fsS -m 5 "$sys_url" 2>/dev/null)
+        # restore the last saved global configuration
+        if [ -s "$SYSTEM_STATE" ]; then
+            if curl -fsS -m 5 -X PUT -H 'Content-Type: application/json' \
+                --data-binary @"$SYSTEM_STATE" "$sys_url" >/dev/null 2>&1; then
+                echo "Restored System API global configuration from $SYSTEM_STATE"
+            else
+                echo "WARN: could not restore System API global from $SYSTEM_STATE"
+            fi
+        fi
+        # snapshot every change
+        while sleep 15; do
+            cur=$(curl -fsS -m 5 "$sys_url" 2>/dev/null) || continue
+            [ -n "$cur" ] || continue
+            [ "$cur" = "$baseline" ] && continue
+            if [ ! -s "$SYSTEM_STATE" ] || ! printf '%s' "$cur" | cmp -s - "$SYSTEM_STATE"; then
+                printf '%s' "$cur" > "${SYSTEM_STATE}.tmp" && mv "${SYSTEM_STATE}.tmp" "$SYSTEM_STATE"
+            fi
+        done
+    ) &
+fi
+
 echo "Starting nmos-cpp-registry with config: $CONFIG"
 cat "$CONFIG"
 echo

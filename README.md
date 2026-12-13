@@ -102,6 +102,8 @@ Environment variables:
 | `ADVERTISE_MQTT` | `TRUE` | Advertise the broker via mDNS (`_nmos-mqtt._tcp`) |
 | `AUTO_HOST_NAME` | `TRUE` | Derive the DNS-SD SRV target (`host_name`) from the host's reverse DNS, if it forward-resolves back to the same address; otherwise keep the mDNS default |
 | `HOST_NAME` | *(unset)* | Force a specific DNS-SD SRV target, e.g. `registry.example.net` |
+| `PERSIST_SYSTEM` | `TRUE` | Snapshot System API edits and restore them on restart |
+| `SYSTEM_STATE` | `/home/state/system-global.json` | Snapshot file (mount `/home/state` as a volume) |
 
 The default [`registry.json`](registry.json) sets **`ptp_domain_number: 0`**, so the
 IS-09 System API at `/x-nmos/system/v1.0/global/` reports PTP domain `0`
@@ -112,8 +114,14 @@ IS-09 System API at `/x-nmos/system/v1.0/global/` reports PTP domain `0`
 writes it back via nmos-cpp's *experimental*, schema-validated `PUT` extension
 (label, description, PTP domain/timeout, IS-04 heartbeat interval, raw JSON for
 the rest). The same endpoint also accepts `curl -X PUT`/`PATCH` directly.
-Changes apply immediately to what nodes fetch, but live **in memory**: a
-container restart reverts to `registry.json`, so mirror permanent values there.
+
+Edits are **persistent**: a watcher in the entrypoint snapshots the global
+resource (within ~15 s of a change) to `/home/state/system-global.json` and
+restores it via `PUT` on the next start. Mount `/home/state` as a volume (the
+bundled `docker-compose.yml` does) so edits also survive `docker rm` + re-create.
+Until the first edit no snapshot exists and `registry.json` stays the source of
+truth; delete the snapshot file to reset to it. Opt out with
+`-e PERSIST_SYSTEM=FALSE`.
 
 **Why `host_name` matters:** mDNS hostname conflicts (e.g. a second responder on
 the Docker host, or a restart race) can rename the responder's `<hostname>.local`

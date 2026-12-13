@@ -10,8 +10,10 @@ services:
     # NMOS nodes on the LAN can discover the registry.
     network_mode: host
 
+    # Persists System API edits (/admin/system/) across container re-creation.
+    volumes:
+      - nmos-registry-state:/home/state
     # Mount your own config to override the defaults if you like:
-    # volumes:
     #   - ./registry.json:/home/registry.json:ro
 
     restart: unless-stopped
@@ -29,3 +31,6 @@ services:
       NMOS_REGISTRY_PORT: "8010"
       PORT: "3000"
     restart: unless-stopped
+
+volumes:
+  nmos-registry-state:

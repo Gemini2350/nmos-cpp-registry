@@ -146,6 +146,8 @@ COPY --from=cpp-build /src/Development/build/nmos-cpp-registry /home/nmos-cpp-re
 COPY --from=js-build  /src/Development/build                   /home/admin
 # IS-12 Device Model Browser, served by the registry at /admin/is12-client/.
 COPY --from=js-build  /src/is12-client/build                   /home/admin/is12-client
+# IS-09 System API editor (GET + experimental PUT), served at /admin/system/.
+COPY system-editor /home/admin/system
 COPY registry.json entrypoint.sh /home/
 RUN chmod +x /home/entrypoint.sh
 

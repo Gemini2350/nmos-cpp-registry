@@ -107,6 +107,14 @@ The default [`registry.json`](registry.json) sets **`ptp_domain_number: 0`**, so
 IS-09 System API at `/x-nmos/system/v1.0/global/` reports PTP domain `0`
 (nmos-cpp's own default is `127`). Change it there if your PTP domain differs.
 
+**Editing the System API at runtime:** a small editor UI is served at
+`http://<host>:8010/admin/system/` — it reads `/x-nmos/system/v1.0/global/` and
+writes it back via nmos-cpp's *experimental*, schema-validated `PUT` extension
+(label, description, PTP domain/timeout, IS-04 heartbeat interval, raw JSON for
+the rest). The same endpoint also accepts `curl -X PUT`/`PATCH` directly.
+Changes apply immediately to what nodes fetch, but live **in memory**: a
+container restart reverts to `registry.json`, so mirror permanent values there.
+
 **Why `host_name` matters:** mDNS hostname conflicts (e.g. a second responder on
 the Docker host, or a restart race) can rename the responder's `<hostname>.local`
 while the SRV records keep pointing at the old name, which then no longer

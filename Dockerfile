@@ -21,7 +21,7 @@ FROM node:22-bookworm-slim AS js-build
 # Built from the Gemini2350/nmos-js fork: adds a Paging Limit 'Off' option for
 # Query APIs without pagination support (501 Not Implemented on paging.*).
 ARG NMOS_JS_REPO=https://github.com/Gemini2350/nmos-js.git
-ARG NMOS_JS_VERSION=1f7f49cc14d19a64f963115dae9dcfad236a5b6d
+ARG NMOS_JS_VERSION=92bcb22040c38920c2a5e783a3c0b117c3714d30
 # Do not fail the build on lint warnings, and skip source maps to save space.
 ENV CI=false
 ENV GENERATE_SOURCEMAP=false
